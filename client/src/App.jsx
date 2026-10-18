@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import { ProductCard } from './components/ProductCard'
 import { PaymentModal } from './components/PaymentModal'
+import { LoginModal } from './components/LoginModal'
+import { LoginScreen } from './components/LoginScreen'
+import { DashboardView } from './components/DashboardView'
+import { OrdersView } from './components/OrdersView'
+import { ProductsView } from './components/ProductsView'
+import { ForecastView } from './components/ForecastView'
 import { INITIAL_PRODUCTS, CATEGORIES } from './data/mockData'
 import { TRANSLATIONS } from './data/translations'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
@@ -17,7 +23,12 @@ import {
   LogOut,
   Database,
   CheckCircle,
-  QrCode
+  QrCode,
+  ShieldCheck,
+  UserCheck,
+  Menu,
+  X,
+  ShoppingBag
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 
@@ -27,6 +38,7 @@ export default function App() {
   const [category, setCategory] = useState('semua')
   const [search, setSearch] = useState('')
   const [products, setProducts] = useState(INITIAL_PRODUCTS)
+  const [orders, setOrders] = useState([])
   const [cart, setCart] = useState([])
   const [orderType, setOrderType] = useState('dine_in')
   const [paymentMethod, setPaymentMethod] = useState('cash')
@@ -35,6 +47,25 @@ export default function App() {
   const [completedOrder, setCompletedOrder] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [supabaseStatus, setSupabaseStatus] = useState(isSupabaseConfigured ? 'connected' : 'local')
+  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false)
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
+  
+  // User Authentication State (defaults to null to enforce login screen first)
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('tuku_user')
+      return saved ? JSON.parse(saved) : null
+    } catch {
+      return null
+    }
+  })
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
+
+  const handleLogout = () => {
+    localStorage.removeItem('tuku_user')
+    setCurrentUser(null)
+    setCart([])
+  }
 
   const t = TRANSLATIONS[lang]
 
@@ -45,7 +76,11 @@ export default function App() {
       try {
         const { data, error } = await supabase.from('products').select('*')
         if (data && data.length > 0 && !error) {
-          setProducts(data)
+          const mapped = data.map(p => ({
+            ...p,
+            category_slug: p.category_slug || (p.category_id === 2 ? 'kopi' : p.category_id === 3 ? 'non-kopi' : p.category_id === 4 ? 'makanan' : p.category_id === 5 ? 'merch' : 'kopi')
+          }))
+          setProducts(mapped)
           setSupabaseStatus('connected')
         }
       } catch (err) {
@@ -170,96 +205,203 @@ export default function App() {
     })
 
     setCompletedOrder(orderData)
+    setOrders(prev => [orderData, ...prev])
     setCart([])
     setIsQrModalOpen(false)
     setIsProcessing(false)
   }
 
+  // If not logged in, show the full login screen
+  if (!currentUser) {
+    return <LoginScreen onLoginSuccess={(user) => setCurrentUser(user)} />
+  }
+
   return (
-    <div className="flex min-h-screen bg-[#F7F3EB] text-[#1A1A1A]">
+    <div className="flex flex-col lg:flex-row min-h-screen bg-[#F7F3EB] text-[#1A1A1A]">
       
-      {/* 1. LEFT SIDEBAR */}
-      <aside className="w-24 bg-[#103D32] text-white flex flex-col justify-between py-5 px-2 border-r border-black/10 shrink-0">
+      {/* MOBILE TOP NAVBAR (Visible only on mobile/tablet < lg) */}
+      <header className="lg:hidden bg-[#103D32] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-md">
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
+            className="p-1.5 rounded hover:bg-[#174F40] text-emerald-200"
+            aria-label="Toggle Menu"
+          >
+            {isMobileNavOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+          <img src="/tuku-logo-white.png" alt="TUKU" className="w-12 filter drop-shadow" />
+          <span className="text-[10px] font-mono tracking-widest text-emerald-200 uppercase">POS/26</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Shift badge pill on mobile */}
+          <button 
+            onClick={() => setIsLoginModalOpen(true)}
+            className="flex items-center gap-1.5 bg-[#174F40] px-2 py-1 rounded text-xs font-mono"
+          >
+            {currentUser.role === 'admin' ? <ShieldCheck size={14} className="text-amber-300" /> : <UserCheck size={14} className="text-emerald-300" />}
+            <span className="font-bold text-[11px] truncate max-w-[80px]">{currentUser.name}</span>
+          </button>
+
+          {/* Mobile Cart Trigger */}
+          <button 
+            onClick={() => setIsMobileCartOpen(true)}
+            className="relative bg-emerald-700/80 hover:bg-emerald-600 text-white p-2 rounded flex items-center justify-center"
+            aria-label="Buka Keranjang"
+          >
+            <ShoppingBag size={18} />
+            {cart.length > 0 && (
+              <span className="absolute -top-1 -right-1 bg-amber-400 text-neutral-900 font-mono font-bold text-[10px] w-5 h-5 rounded-full flex items-center justify-center animate-bounce">
+                {cart.reduce((s, i) => s + i.quantity, 0)}
+              </span>
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* MOBILE BACKDROP for drawer nav */}
+      {isMobileNavOpen && (
+        <div 
+          onClick={() => setIsMobileNavOpen(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+        />
+      )}
+
+      {/* 1. LEFT SIDEBAR (Drawer on mobile, fixed left bar on lg screens) */}
+      <aside className={`
+        fixed inset-y-0 left-0 z-50 w-64 lg:w-24 bg-[#103D32] text-white flex flex-col justify-between py-5 px-3 border-r border-black/10 shrink-0 transform transition-transform duration-300 ease-in-out
+        ${isMobileNavOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:static'}
+      `}>
         
         {/* Navigation items */}
         <div className="flex flex-col gap-2">
           
+          <div className="flex justify-between items-center lg:hidden px-2 mb-3 border-b border-white/10 pb-2">
+            <span className="text-xs font-mono uppercase tracking-widest text-emerald-200">Menu Navigasi</span>
+            <button onClick={() => setIsMobileNavOpen(false)} className="text-neutral-400 hover:text-white">
+              <X size={18} />
+            </button>
+          </div>
+
           <button 
-            onClick={() => { setActiveTab('pos'); setCompletedOrder(null) }}
-            className={`flex flex-col items-center justify-center p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
+            onClick={() => { setActiveTab('pos'); setCompletedOrder(null); setIsMobileNavOpen(false) }}
+            className={`flex flex-row lg:flex-col items-center lg:justify-center gap-3 lg:gap-0 p-2.5 lg:p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
               activeTab === 'pos' ? 'bg-[#174F40] border-l-4 border-[#84d8b6] text-white' : 'text-neutral-300 hover:bg-[#174F40]'
             }`}
           >
             <span className="text-[10px] opacity-70">01</span>
-            {t.nav_pos}
+            <span>{t.nav_pos}</span>
           </button>
 
           <button 
-            onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col items-center justify-center p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
+            onClick={() => { setActiveTab('dashboard'); setIsMobileNavOpen(false) }}
+            className={`flex flex-row lg:flex-col items-center lg:justify-center gap-3 lg:gap-0 p-2.5 lg:p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
               activeTab === 'dashboard' ? 'bg-[#174F40] border-l-4 border-[#84d8b6] text-white' : 'text-neutral-300 hover:bg-[#174F40]'
             }`}
           >
             <span className="text-[10px] opacity-70">02</span>
-            {t.nav_dashboard}
+            <span>{t.nav_dashboard}</span>
           </button>
 
           <button 
-            onClick={() => setActiveTab('orders')}
-            className={`flex flex-col items-center justify-center p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
+            onClick={() => { setActiveTab('orders'); setIsMobileNavOpen(false) }}
+            className={`flex flex-row lg:flex-col items-center lg:justify-center gap-3 lg:gap-0 p-2.5 lg:p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
               activeTab === 'orders' ? 'bg-[#174F40] border-l-4 border-[#84d8b6] text-white' : 'text-neutral-300 hover:bg-[#174F40]'
             }`}
           >
             <span className="text-[10px] opacity-70">03</span>
-            {t.nav_orders}
+            <span>{t.nav_orders}</span>
           </button>
 
-          <div className="text-[10px] text-emerald-300/60 text-center uppercase tracking-widest my-1">
+          <div className="text-[10px] text-emerald-300/60 text-left lg:text-center uppercase tracking-widest my-1 px-2">
             {t.nav_admin}
           </div>
 
           <button 
-            onClick={() => setActiveTab('products')}
-            className={`flex flex-col items-center justify-center p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
+            onClick={() => {
+              setIsMobileNavOpen(false)
+              if (currentUser.role !== 'admin') {
+                setIsLoginModalOpen(true)
+              } else {
+                setActiveTab('products')
+              }
+            }}
+            className={`flex flex-row lg:flex-col items-center lg:justify-center gap-3 lg:gap-0 p-2.5 lg:p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
               activeTab === 'products' ? 'bg-[#174F40] border-l-4 border-[#84d8b6] text-white' : 'text-neutral-300 hover:bg-[#174F40]'
             }`}
           >
             <span className="text-[10px] opacity-70">04</span>
-            {t.nav_products}
+            <span>{t.nav_products}</span>
           </button>
 
           <button 
-            onClick={() => setActiveTab('forecast')}
-            className={`flex flex-col items-center justify-center p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
+            onClick={() => {
+              setIsMobileNavOpen(false)
+              if (currentUser.role !== 'admin') {
+                setIsLoginModalOpen(true)
+              } else {
+                setActiveTab('forecast')
+              }
+            }}
+            className={`flex flex-row lg:flex-col items-center lg:justify-center gap-3 lg:gap-0 p-2.5 lg:p-2 rounded text-xs font-semibold tracking-wider transition-colors ${
               activeTab === 'forecast' ? 'bg-[#174F40] border-l-4 border-[#84d8b6] text-white' : 'text-neutral-300 hover:bg-[#174F40]'
             }`}
           >
             <span className="text-[10px] opacity-70">05</span>
-            {t.nav_forecast}
+            <span>{t.nav_forecast}</span>
           </button>
         </div>
 
-        {/* Brand Bottom Block & Language Toggle */}
-        <div className="flex flex-col items-center">
+        {/* Brand Bottom Block & User / Language Toggle */}
+        <div className="flex flex-col items-center w-full">
           
+          {/* User Status / Switch Login Button */}
+          <div className="flex flex-col items-center gap-1 mb-3 p-1.5 rounded bg-black/15 text-emerald-200 transition-colors w-full">
+            <button 
+              onClick={() => { setIsLoginModalOpen(true); setIsMobileNavOpen(false) }}
+              title="Klik untuk ganti akun (Admin/Kasir)"
+              className="flex flex-col items-center w-full hover:opacity-80 transition-opacity"
+            >
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center border border-white/20 mb-1">
+                {currentUser.role === 'admin' ? <ShieldCheck size={16} className="text-amber-300" /> : <UserCheck size={16} className="text-emerald-300" />}
+              </div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-center font-bold">
+                {currentUser.name}
+              </span>
+              <span className="text-[9px] bg-white/15 px-1.5 py-0.2 rounded uppercase font-mono text-neutral-300">
+                {currentUser.role === 'admin' ? '👑 Admin' : '☕ Kasir'}
+              </span>
+            </button>
+
+            {/* Direct Logout Button */}
+            <button
+              onClick={handleLogout}
+              className="mt-1.5 flex items-center gap-1 text-[9px] font-mono text-rose-300 hover:text-white uppercase tracking-wider transition-colors pt-1 border-t border-white/10 w-full justify-center"
+              title="Keluar dari sistem"
+            >
+              <LogOut size={11} />
+              <span>{t.logout || 'Keluar'}</span>
+            </button>
+          </div>
+
           {/* Language Switcher Pill */}
           <div className="flex bg-black/20 p-0.5 rounded gap-1 mb-3">
             <button 
               onClick={() => setLang('id')}
-              className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${lang === 'id' ? 'bg-[#DCE7D8] text-[#103D32]' : 'text-neutral-300'}`}
+              className={`px-2 py-0.5 text-[10px] font-bold rounded ${lang === 'id' ? 'bg-[#DCE7D8] text-[#103D32]' : 'text-neutral-300'}`}
             >
               ID
             </button>
             <button 
               onClick={() => setLang('en')}
-              className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${lang === 'en' ? 'bg-[#DCE7D8] text-[#103D32]' : 'text-neutral-300'}`}
+              className={`px-2 py-0.5 text-[10px] font-bold rounded ${lang === 'en' ? 'bg-[#DCE7D8] text-[#103D32]' : 'text-neutral-300'}`}
             >
               EN
             </button>
           </div>
 
-          {/* Logo */}
-          <div className="flex flex-col items-center mb-2">
+          {/* Logo in desktop sidebar */}
+          <div className="hidden lg:flex flex-col items-center mb-2">
             <img src="/tuku-logo-white.png" alt="TUKU" className="w-14 filter drop-shadow" />
             <span className="text-[10px] font-mono tracking-widest text-emerald-200 uppercase mt-1">
               POS/26
@@ -276,78 +418,162 @@ export default function App() {
       </aside>
 
       {/* 2. MAIN WORKSPACE AREA */}
-      <main className="flex-1 p-6 overflow-y-auto max-h-screen">
+      <main className="flex-1 p-4 sm:p-6 overflow-y-auto max-h-screen">
         
         {/* Top Header Bar */}
-        <div className="flex justify-between items-center text-xs font-semibold tracking-wider uppercase pb-2 border-b border-[#D8D2C4] mb-4">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center text-xs font-semibold tracking-wider uppercase pb-2 border-b border-[#D8D2C4] mb-4 gap-1">
           <div>SELASA, 13.10.2026 — OUTLET KEMANG</div>
           <div>{t.menu_today} • {products.length} {t.items}</div>
         </div>
 
         {/* Greeting & Round Shift Stamp */}
-        <div className="flex justify-between items-baseline mb-5">
-          <h1 className="font-serif italic text-4xl font-bold text-[#103D32]">
+        <div className="flex justify-between items-center sm:items-baseline mb-5 gap-3">
+          <h1 className="font-serif italic text-2xl sm:text-4xl font-bold text-[#103D32] leading-tight">
             {t.greeting_pre} <mark className="bg-[#DCE7D8] text-[#103D32] px-1 rounded-sm">{t.greeting_mark}</mark>
           </h1>
 
-          {/* Round Stamp Shift Badge */}
-          <div className="w-20 h-20 rounded-full bg-[#79543C] text-white flex flex-col items-center justify-center border border-dashed border-[#79543C] rotate-6 shadow-md shrink-0">
-            <span className="text-[8px] tracking-wider uppercase opacity-80">{t.shift_morning}</span>
-            <span className="font-serif italic font-bold text-sm">Rina P.</span>
-            <span className="text-[8px] tracking-widest uppercase">{t.role_cashier}</span>
-          </div>
+          {/* Round Stamp Shift Badge - Clickable to Switch User */}
+          <button 
+            onClick={() => setIsLoginModalOpen(true)}
+            title="Klik untuk ubah akun staf"
+            className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full text-white flex flex-col items-center justify-center border border-dashed rotate-6 shadow-md shrink-0 transition-transform hover:scale-105 ${
+              currentUser.role === 'admin' ? 'bg-[#103D32] border-[#DCE7D8]' : 'bg-[#79543C] border-[#79543C]'
+            }`}
+          >
+            <span className="text-[7px] sm:text-[8px] tracking-wider uppercase opacity-80">
+              {currentUser.role === 'admin' ? 'Supervisor' : t.shift_morning}
+            </span>
+            <span className="font-serif italic font-bold text-xs sm:text-sm leading-tight text-center px-1">
+              {currentUser.name}
+            </span>
+            <span className="text-[7px] sm:text-[8px] tracking-widest uppercase opacity-90">
+              {currentUser.role === 'admin' ? '👑 Admin' : t.role_cashier}
+            </span>
+          </button>
         </div>
 
-        {/* Filter Pills & Search Box */}
-        <div className="flex justify-between items-center gap-4 mb-6">
-          <div className="flex items-center gap-3 text-sm">
-            {CATEGORIES.map((cat, idx) => (
-              <React.Fragment key={cat.slug}>
-                <button
-                  onClick={() => setCategory(cat.slug)}
-                  className={`transition-all ${
-                    category === cat.slug 
-                      ? 'border border-[#1A1A1A] rounded-full px-3 py-0.5 font-bold'
-                      : 'text-neutral-700 hover:text-black font-medium'
-                  }`}
-                >
-                  {cat.name[lang]}
-                </button>
-                {idx < CATEGORIES.length - 1 && <span className="text-neutral-400">/</span>}
-              </React.Fragment>
-            ))}
-          </div>
+        {/* 2.1 POS TAB VIEW */}
+        {activeTab === 'pos' && (
+          <>
+            {/* Filter Pills & Search Box */}
+            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 mb-6">
+              <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm overflow-x-auto pb-1 max-w-full">
+                {CATEGORIES.map((cat, idx) => (
+                  <React.Fragment key={cat.slug}>
+                    <button
+                      onClick={() => setCategory(cat.slug)}
+                      className={`whitespace-nowrap transition-all ${
+                        category === cat.slug 
+                          ? 'border border-[#1A1A1A] rounded-full px-3 py-0.5 font-bold'
+                          : 'text-neutral-700 hover:text-black font-medium'
+                      }`}
+                    >
+                      {cat.name[lang]}
+                    </button>
+                    {idx < CATEGORIES.length - 1 && <span className="text-neutral-400">/</span>}
+                  </React.Fragment>
+                ))}
+              </div>
 
-          {/* Search Box */}
-          <div className="flex items-center border-b border-[#1A1A1A] pb-0.5 w-52">
-            <Search size={14} className="mr-1.5 opacity-60" />
-            <input 
-              type="text" 
-              placeholder={t.search_placeholder} 
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="bg-transparent text-sm italic outline-none w-full placeholder:text-neutral-500 font-serif"
-            />
-          </div>
-        </div>
+              {/* Search Box */}
+              <div className="flex items-center border-b border-[#1A1A1A] pb-0.5 w-full md:w-52">
+                <Search size={14} className="mr-1.5 opacity-60 shrink-0" />
+                <input 
+                  type="text" 
+                  placeholder={t.search_placeholder} 
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="bg-transparent text-sm italic outline-none w-full placeholder:text-neutral-500 font-serif"
+                />
+              </div>
+            </div>
 
-        {/* Product Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {filteredProducts.map((product, idx) => (
-            <ProductCard 
-              key={product.id}
-              product={product}
-              index={idx}
-              onAddToCart={addToCart}
-              lang={lang}
-            />
-          ))}
-        </div>
+            {/* Product Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-20 lg:pb-0">
+              {filteredProducts.map((product, idx) => (
+                <ProductCard 
+                  key={product.id}
+                  product={product}
+                  index={idx}
+                  onAddToCart={(item) => {
+                    addToCart(item)
+                  }}
+                  lang={lang}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* 2.2 DASHBOARD TAB VIEW */}
+        {activeTab === 'dashboard' && (
+          <DashboardView orders={orders} products={products} lang={lang} />
+        )}
+
+        {/* 2.3 ORDERS TAB VIEW */}
+        {activeTab === 'orders' && (
+          <OrdersView orders={orders} lang={lang} />
+        )}
+
+        {/* 2.4 PRODUCTS INVENTORY TAB VIEW (Admin) */}
+        {activeTab === 'products' && (
+          <ProductsView products={products} lang={lang} />
+        )}
+
+        {/* 2.5 FORECASTING TAB VIEW (Admin) */}
+        {activeTab === 'forecast' && (
+          <ForecastView lang={lang} />
+        )}
 
       </main>
 
-      {/* 3. RIGHT PANEL - THERMAL RECEIPT & CART */}
-      <aside className="w-96 bg-[#103D32] p-4 flex flex-col shrink-0 border-l border-black/15">
+      {/* MOBILE FLOATING CART BAR (Bottom on small screens) */}
+      {cart.length > 0 && (
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-[#103D32] text-white p-3 shadow-2xl flex items-center justify-between z-30 border-t border-emerald-800">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-emerald-700 flex items-center justify-center font-mono font-bold text-sm">
+              {cart.reduce((s, i) => s + i.quantity, 0)}
+            </div>
+            <div>
+              <div className="text-[10px] uppercase font-mono text-emerald-200">Total Belanja</div>
+              <div className="font-serif italic font-bold text-base">
+                Rp {new Intl.NumberFormat('id-ID').format(total)}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => setIsMobileCartOpen(true)}
+            className="bg-[#DCE7D8] text-[#103D32] px-4 py-2 rounded font-serif italic font-bold text-xs uppercase shadow hover:bg-white transition-colors"
+          >
+            Lihat Struk & Bayar &rarr;
+          </button>
+        </div>
+      )}
+
+      {/* MOBILE CART BACKDROP (Closes drawer when tapped) */}
+      {isMobileCartOpen && (
+        <div 
+          onClick={() => setIsMobileCartOpen(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+        />
+      )}
+
+      {/* 3. RIGHT PANEL - THERMAL RECEIPT & CART (Drawer on mobile/tablet, permanent column on desktop) */}
+      <aside className={`
+        fixed lg:static inset-y-0 right-0 z-50 w-full sm:w-[420px] lg:w-96 bg-[#103D32] p-4 flex flex-col shrink-0 border-l border-black/15 transform transition-transform duration-300 ease-in-out
+        ${isMobileCartOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full lg:translate-x-0'}
+      `}>
+        
+        {/* Mobile Close Cart Header */}
+        <div className="flex justify-between items-center lg:hidden pb-3 mb-1 border-b border-emerald-800 text-white">
+          <div className="font-serif italic font-bold text-sm">Pesanan & Struk POS</div>
+          <button 
+            onClick={() => setIsMobileCartOpen(false)}
+            className="p-1 rounded hover:bg-[#174F40] text-emerald-200"
+          >
+            <X size={20} />
+          </button>
+        </div>
         
         <div className="flex justify-between text-[#d1ded8] text-[10px] font-mono tracking-wider uppercase mb-2">
           <span>{t.active_order}</span>
@@ -585,6 +811,17 @@ export default function App() {
         </div>
       )}
 
+      {/* 6. LOGIN / SWITCH USER MODAL */}
+      <LoginModal 
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        onLoginSuccess={(user) => {
+          setCurrentUser(user)
+          setIsLoginModalOpen(false)
+        }}
+      />
+
     </div>
   )
 }
+

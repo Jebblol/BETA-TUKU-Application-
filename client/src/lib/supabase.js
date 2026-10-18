@@ -10,3 +10,4 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey && !s
 export const supabase = isSupabaseConfigured 
   ? createClient(supabaseUrl, supabaseAnonKey) 
   : null
+

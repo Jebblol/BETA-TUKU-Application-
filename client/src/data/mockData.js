@@ -92,3 +92,4 @@ export const CATEGORIES = [
   { slug: 'makanan', name: { id: 'Makanan', en: 'Food' } },
   { slug: 'merch', name: { id: 'Merch', en: 'Merch' } },
 ];
+

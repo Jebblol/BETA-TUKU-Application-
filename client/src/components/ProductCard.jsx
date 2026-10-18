@@ -23,7 +23,7 @@ export function ProductCard({ product, index, onAddToCart, lang }) {
       {/* Top Header Row: 01, 02.. and Category */}
       <div className="flex justify-between items-center text-xs font-mono font-bold tracking-wider opacity-75">
         <span>{String(index + 1).padStart(2, '0')}</span>
-        <span>{product.category_slug.toUpperCase()}</span>
+        <span>{(product.category_slug || (product.category_id === 2 ? 'kopi' : product.category_id === 3 ? 'non-kopi' : product.category_id === 4 ? 'makanan' : product.category_id === 5 ? 'merch' : 'kopi')).toUpperCase()}</span>
       </div>
 
       {/* Badges / Stamp */}
@@ -126,3 +126,4 @@ export function ProductCard({ product, index, onAddToCart, lang }) {
     </div>
   )
 }
+

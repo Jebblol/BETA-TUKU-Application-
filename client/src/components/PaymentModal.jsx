@@ -74,3 +74,4 @@ export function PaymentModal({ isOpen, onClose, total, onSimulateSuccess }) {
     </div>
   )
 }
+
