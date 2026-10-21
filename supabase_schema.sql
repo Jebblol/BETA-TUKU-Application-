@@ -87,3 +87,4 @@ CREATE POLICY "Allow public read on products" ON products FOR SELECT USING (true
 CREATE POLICY "Allow public update on products" ON products FOR UPDATE USING (true);
 CREATE POLICY "Allow public all on orders" ON orders FOR ALL USING (true);
 CREATE POLICY "Allow public all on order_items" ON order_items FOR ALL USING (true);
+
