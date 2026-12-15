@@ -86,8 +86,8 @@ class InventoryService
                 ];
             }
 
-            // 2. Calculate VAT (11%) and discount
-            $discount = isset($payload['discount']) ? max(0.00, (float)$payload['discount']) : 0.00;
+            // 2. Calculate VAT (11%) and discount (clamped so total is never negative)
+            $discount = min($subtotal, max(0.00, (float) ($payload['discount'] ?? 0)));
             $taxRate = 0.11; // 11% standard VAT
             $tax = round(($subtotal - $discount) * $taxRate);
             $total = ($subtotal - $discount) + $tax;

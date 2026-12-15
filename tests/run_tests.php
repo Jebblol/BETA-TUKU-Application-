@@ -2,24 +2,15 @@
 // tests/run_tests.php
 // Automated Test Suite (Black-Box & White-Box Unit Tests) for TUKU POS Academic Project
 
-if (!is_dir('/tmp/php_sessions')) {
-    @mkdir('/tmp/php_sessions', 0777, true);
-}
-ini_set('session.save_path', '/tmp/php_sessions');
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 // Register class autoloader
-spl_autoload_register(function ($class) {
+spl_autoload_register(function (string $class): void {
     $prefix = 'App\\';
-    $baseDir = __DIR__ . '/../app/';
-    $len = strlen($prefix);
-    if (strncmp($prefix, $class, $len) !== 0) return;
-    $relativeClass = substr($class, $len);
-    $file = $baseDir . str_replace('\\', '/', $relativeClass) . '.php';
+    if (!str_starts_with($class, $prefix)) return;
+    $file = __DIR__ . '/../app/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
     if (file_exists($file)) require $file;
 });
+
+\App\Core\Controller::startSession();
 
 class TestRunner
 {
@@ -164,6 +155,26 @@ $jsonEncoded = json_encode(['status' => 'success', 'data' => $apiData]);
 $decoded = json_decode($jsonEncoded, true);
 $tester->assert('BB-06', 'REST API produces valid JSON payload conforming to REST standard', 
     $decoded['status'] === 'success' && is_array($decoded['data'])
+);
+
+// WB-08: Admin Role Visibility Check
+$_SESSION['role'] = 'cashier';
+$cashierIsAdmin = \App\Core\Controller::isAdmin();
+$_SESSION['role'] = 'admin';
+$adminIsAdmin = \App\Core\Controller::isAdmin();
+$tester->assert('WB-08', 'Controller::isAdmin() returns false for cashier and true for admin', !$cashierIsAdmin && $adminIsAdmin);
+
+// WB-09: Mobile API Bearer Token Verification (valid, tampered, expired)
+$token = \App\Controllers\ApiController::createToken([
+    'id' => 1, 'username' => 'admin', 'name' => 'Admin TUKU', 'role' => 'admin'
+], 3600);
+$verified = \App\Controllers\ApiController::verifyToken($token);
+$tampered = \App\Controllers\ApiController::verifyToken($token . 'x');
+$expired  = \App\Controllers\ApiController::verifyToken(
+    \App\Controllers\ApiController::createToken(['id' => 1, 'username' => 'admin', 'name' => 'Admin', 'role' => 'admin'], -10)
+);
+$tester->assert('WB-09', 'Mobile API Bearer token verifies valid tokens and rejects tampered/expired tokens',
+    $verified !== null && $verified['role'] === 'admin' && $tampered === null && $expired === null
 );
 
 $tester->summary();

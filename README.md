@@ -114,16 +114,22 @@ Access the application in your browser:
 
 ---
 
-## 🌐 6. RESTful API Documentation (For Mobile Apps)
+## 🌐 6. RESTful JSON API Documentation (For Mobile Apps)
 
-All endpoints return standard JSON responses:
+All endpoints return JSON and include CORS headers for mobile clients. Protected routes accept `Authorization: Bearer <token>` (returned by `POST /api/login`) or an active session cookie.
 
-- **`GET /api/products`**: Fetch all active menu items (supports query filters `?category=kopi&search=tetangga`).
-- **`GET /api/products/{id}`**: Product detail by ID.
-- **`GET /api/orders`**: List transaction and order history.
-- **`GET /api/dashboard`**: Metrics for revenue, receipt count, and top-selling items.
-- **`GET /api/inventory/low-stock`**: List products running low on stock.
-- **`GET /api/forecast`**: 7-day AI demand predictions and restock recommendations.
+- **`POST /api/login`**: Authenticate with JSON `{ "username", "password" }`, returns `{ token, token_type, user }`.
+- **`POST /api/logout`**: Clear the current session.
+- **`GET /api/me`**: Return current authenticated user profile (Auth required).
+- **`GET /api/categories`**: Fetch all menu categories (Public).
+- **`GET /api/products`**: Fetch all active menu items (Public; supports `?category=kopi&search=tetangga`).
+- **`GET /api/products/{id}`**: Product detail by ID (Public).
+- **`GET /api/orders`**: List order history (Auth required; supports `?search=&date=&status=&payment_method=`).
+- **`GET /api/orders/{orderNumber}`**: Order receipt and line items by order number (Auth required).
+- **`POST /api/orders`**: Submit a mobile checkout order with atomic stock deduction (Auth required).
+- **`GET /api/dashboard`**: Today's revenue, receipt count, and top-selling items (**Admin only**).
+- **`GET /api/inventory/low-stock`**: List products running low on stock (**Admin only**).
+- **`GET /api/forecast`**: 7-day AI demand predictions and restock recommendations (**Admin only**).
 
 ---
 

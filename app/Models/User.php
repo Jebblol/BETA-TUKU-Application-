@@ -87,29 +87,20 @@ class User
      */
     public function update(int $id, array $data): bool
     {
+        $fields = ['name = :name', 'role = :role', 'is_active = :is_active'];
+        $params = [
+            'id'        => $id,
+            'name'      => $data['name'],
+            'role'      => $data['role'],
+            'is_active' => $data['is_active'],
+        ];
+
         if (!empty($data['password'])) {
-            $stmt = $this->db->prepare("
-                UPDATE users SET name = :name, role = :role, is_active = :is_active, password_hash = :password_hash
-                WHERE id = :id
-            ");
-            return $stmt->execute([
-                'id'            => $id,
-                'name'          => $data['name'],
-                'role'          => $data['role'],
-                'is_active'     => $data['is_active'],
-                'password_hash' => password_hash($data['password'], PASSWORD_DEFAULT)
-            ]);
-        } else {
-            $stmt = $this->db->prepare("
-                UPDATE users SET name = :name, role = :role, is_active = :is_active
-                WHERE id = :id
-            ");
-            return $stmt->execute([
-                'id'        => $id,
-                'name'      => $data['name'],
-                'role'      => $data['role'],
-                'is_active' => $data['is_active']
-            ]);
+            $fields[] = 'password_hash = :password_hash';
+            $params['password_hash'] = password_hash($data['password'], PASSWORD_DEFAULT);
         }
+
+        $sql = 'UPDATE users SET ' . implode(', ', $fields) . ' WHERE id = :id';
+        return $this->db->prepare($sql)->execute($params);
     }
 }

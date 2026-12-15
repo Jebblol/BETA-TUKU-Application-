@@ -160,24 +160,18 @@ class Lang
      */
     public static function current(): string
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            if (!is_dir('/tmp/php_sessions')) {
-                @mkdir('/tmp/php_sessions', 0777, true);
-            }
-            ini_set('session.save_path', '/tmp/php_sessions');
-            @session_start();
-        }
+        Controller::startSession();
 
-        if (!empty($_SESSION['lang']) && in_array($_SESSION['lang'], ['id', 'en'])) {
+        if (!empty($_SESSION['lang']) && in_array($_SESSION['lang'], ['id', 'en'], true)) {
             return $_SESSION['lang'];
         }
 
-        if (!empty($_COOKIE['tuku_lang']) && in_array($_COOKIE['tuku_lang'], ['id', 'en'])) {
+        if (!empty($_COOKIE['tuku_lang']) && in_array($_COOKIE['tuku_lang'], ['id', 'en'], true)) {
             $_SESSION['lang'] = $_COOKIE['tuku_lang'];
             return $_COOKIE['tuku_lang'];
         }
 
-        return 'id'; // default
+        return 'id';
     }
 
     /**
@@ -185,17 +179,8 @@ class Lang
      */
     public static function set(string $lang): void
     {
-        if (!in_array($lang, ['id', 'en'])) {
-            $lang = 'id';
-        }
-
-        if (session_status() === PHP_SESSION_NONE) {
-            if (!is_dir('/tmp/php_sessions')) {
-                @mkdir('/tmp/php_sessions', 0777, true);
-            }
-            ini_set('session.save_path', '/tmp/php_sessions');
-            @session_start();
-        }
+        $lang = in_array($lang, ['id', 'en'], true) ? $lang : 'id';
+        Controller::startSession();
 
         $_SESSION['lang'] = $lang;
         if (!headers_sent()) {

@@ -106,7 +106,6 @@ class ForecastService
     public function calculateForecastForProduct(array $history, int $currentStock, int $minStock, int $daysAhead = 7): array
     {
         $quantities = array_column($history, 'quantity');
-        $dataPoints = count($quantities);
 
         // If sales history is insufficient (< 3 sales recorded)
         $totalSold = array_sum($quantities);

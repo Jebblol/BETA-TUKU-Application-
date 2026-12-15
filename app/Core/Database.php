@@ -48,8 +48,14 @@ class Database
 
                 self::$instance = new PDO($dsn, $config['username'], $config['password'], $options);
             } catch (PDOException $e) {
-                // Avoid exposing credentials or raw traces
-                die("Database Connection Error: " . htmlspecialchars($e->getMessage()));
+                http_response_code(500);
+                $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+                if (str_starts_with($path, '/api/')) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['status' => 'error', 'message' => 'Database connection failed.']);
+                    exit;
+                }
+                die('Database Connection Error: ' . htmlspecialchars($e->getMessage()));
             }
         }
 

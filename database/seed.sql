@@ -13,16 +13,11 @@ INSERT INTO `categories` (`id`, `slug`, `name`, `description`) VALUES
 ON DUPLICATE KEY UPDATE `name`=VALUES(`name`);
 
 -- 2. Pengguna (Password default: 'admin123' dan 'kasir123')
--- Menggunakan hash Bcrypt standar password_hash('...', PASSWORD_DEFAULT)
+-- Menggunakan hash Bcrypt standar password_hash('...', PASSWORD_BCRYPT)
 INSERT INTO `users` (`id`, `username`, `password_hash`, `name`, `role`, `is_active`) VALUES
-(1, 'admin', '$2y$10$w850cQWkH9fL7rX60v.Q2eY770eD2P1h1H4C2lTskrX9t0P6e7a2u', 'Admin TUKU', 'admin', 1),
-(2, 'kasir', '$2y$10$w850cQWkH9fL7rX60v.Q2eY770eD2P1h1H4C2lTskrX9t0P6e7a2u', 'Rina P.', 'cashier', 1)
-ON DUPLICATE KEY UPDATE `name`=VALUES(`name`);
-
--- Update password hashes yang valid
--- Hash untuk 'admin123' = $2y$10$c7Z8pWpM0iR8v5x8C.wW1O1hC76X0kX18m9aH7hS5B1vO4D8R3BWe
--- Hash untuk 'kasir123' = $2y$10$c7Z8pWpM0iR8v5x8C.wW1O1hC76X0kX18m9aH7hS5B1vO4D8R3BWe
-UPDATE `users` SET `password_hash` = '$2y$10$A0877r7a7fAomD7N0kLwS.2yE/rX6k54cZ9Jt38yBqH5rI0v0xXe2' WHERE `username` IN ('admin', 'kasir');
+(1, 'admin', '$2y$10$rwxd2tbuXOCRAtWlwH/Cc.DLy82qUIEUbICPNKVi/Sfv4PcZkcGj.', 'Admin TUKU', 'admin', 1),
+(2, 'kasir', '$2y$10$G0egZb1NxodV.ltHmn6pseiYAnL6IjRCuHMtc4VAXW7zuLOux3ZV2', 'Rina P.', 'cashier', 1)
+ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `password_hash`=VALUES(`password_hash`);
 
 -- 3. Produk Menu — Tepat sesuai gambar visual
 -- Item 01: Es Kopi Susu Gula Aren (TERLARIS)

@@ -92,13 +92,13 @@ $totalItemsMenu = count($products);
           <span class="card-cat"><?= strtoupper($prod['category_slug']) ?></span>
         </div>
 
-        <!-- Stiker Status (Terlaris / Stok Tipis / Habis) -->
-        <?php if ($prod['is_popular']): ?>
-          <div class="card-stamp-badge">TERLARIS</div>
+        <!-- Stiker Status (Habis / Terlaris / Stok Tipis) -->
+        <?php if ($isOutOfStock): ?>
+          <div class="card-stamp-badge stamp-habis"><?= \App\Core\Lang::get('badge_soldout') ?></div>
+        <?php elseif ($prod['is_popular']): ?>
+          <div class="card-stamp-badge"><?= \App\Core\Lang::get('badge_bestseller') ?></div>
         <?php elseif ($isLowStock): ?>
-          <div class="card-stamp-badge stamp-warning">STOK TIPIS</div>
-        <?php elseif ($isOutOfStock): ?>
-          <div class="card-stamp-badge stamp-habis">HABIS</div>
+          <div class="card-stamp-badge stamp-warning"><?= \App\Core\Lang::get('badge_lowstock') ?></div>
         <?php endif; ?>
 
         <!-- Ilustrasi Gelas Kopi Khas TUKU Minimalis -->

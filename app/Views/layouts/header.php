@@ -84,33 +84,39 @@
 <body>
 
   <!-- SIDEBAR - TUKU Navigation -->
-  <?php $currentLang = \App\Core\Lang::current(); ?>
+  <?php
+    $currentLang = \App\Core\Lang::current();
+    $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $isAdmin = \App\Core\Controller::isAdmin();
+  ?>
   <aside class="tuku-sidebar">
     <div class="tuku-nav">
-      <a href="/pos" class="tuku-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/pos') || ($_SERVER['REQUEST_URI'] ?? '') === '/' ? 'active' : '' ?>">
+      <a href="/pos" class="tuku-nav-item <?= ($currentPath === '/' || str_starts_with($currentPath, '/pos')) ? 'active' : '' ?>">
         <span class="num">01</span> <?= \App\Core\Lang::get('nav_pos') ?>
       </a>
-      <a href="/dashboard" class="tuku-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/dashboard') ? 'active' : '' ?>">
-        <span class="num">02</span> <?= \App\Core\Lang::get('nav_dashboard') ?>
-      </a>
-      <a href="/orders" class="tuku-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/orders') || str_contains($_SERVER['REQUEST_URI'] ?? '', '/receipt') ? 'active' : '' ?>">
-        <span class="num">03</span> <?= \App\Core\Lang::get('nav_orders') ?>
+      <a href="/orders" class="tuku-nav-item <?= (str_starts_with($currentPath, '/orders') || str_starts_with($currentPath, '/receipt')) ? 'active' : '' ?>">
+        <span class="num">02</span> <?= \App\Core\Lang::get('nav_orders') ?>
       </a>
 
-      <div class="tuku-nav-divider"><?= \App\Core\Lang::get('nav_admin') ?></div>
+      <?php if ($isAdmin): ?>
+        <div class="tuku-nav-divider"><?= \App\Core\Lang::get('nav_admin') ?></div>
 
-      <a href="/products" class="tuku-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/products') ? 'active' : '' ?>">
-        <span class="num">04</span> <?= \App\Core\Lang::get('nav_products') ?>
-      </a>
-      <a href="/inventory" class="tuku-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/inventory') ? 'active' : '' ?>">
-        <span class="num">05</span> <?= \App\Core\Lang::get('nav_stock') ?>
-      </a>
-      <a href="/forecast" class="tuku-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/forecast') ? 'active' : '' ?>">
-        <span class="num">06</span> <?= \App\Core\Lang::get('nav_forecast') ?>
-      </a>
-      <a href="/users" class="tuku-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/users') ? 'active' : '' ?>">
-        <span class="num">07</span> <?= \App\Core\Lang::get('nav_users') ?>
-      </a>
+        <a href="/dashboard" class="tuku-nav-item <?= str_starts_with($currentPath, '/dashboard') ? 'active' : '' ?>">
+          <span class="num">03</span> <?= \App\Core\Lang::get('nav_dashboard') ?>
+        </a>
+        <a href="/products" class="tuku-nav-item <?= str_starts_with($currentPath, '/products') ? 'active' : '' ?>">
+          <span class="num">04</span> <?= \App\Core\Lang::get('nav_products') ?>
+        </a>
+        <a href="/inventory" class="tuku-nav-item <?= str_starts_with($currentPath, '/inventory') ? 'active' : '' ?>">
+          <span class="num">05</span> <?= \App\Core\Lang::get('nav_stock') ?>
+        </a>
+        <a href="/forecast" class="tuku-nav-item <?= str_starts_with($currentPath, '/forecast') ? 'active' : '' ?>">
+          <span class="num">06</span> <?= \App\Core\Lang::get('nav_forecast') ?>
+        </a>
+        <a href="/users" class="tuku-nav-item <?= str_starts_with($currentPath, '/users') ? 'active' : '' ?>">
+          <span class="num">07</span> <?= \App\Core\Lang::get('nav_users') ?>
+        </a>
+      <?php endif; ?>
     </div>
 
     <!-- TUKU BRAND LOGO, LANGUAGE SWITCHER & FOOTER -->

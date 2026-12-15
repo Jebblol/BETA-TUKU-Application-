@@ -26,7 +26,7 @@ class InventoryController extends Controller
      */
     public function index(): void
     {
-        $this->requireAuth();
+        $this->requireAdmin();
 
         $products = $this->productModel->getAll('semua', '', false);
         $lowStock = $this->productModel->getLowStockProducts();
@@ -70,7 +70,7 @@ class InventoryController extends Controller
      */
     public function movements(): void
     {
-        $this->requireAuth();
+        $this->requireAdmin();
 
         $productId = (int) ($_GET['product_id'] ?? 0);
         $movements = $this->inventoryService->getMovements($productId, 100);

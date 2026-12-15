@@ -2,83 +2,88 @@
 namespace App\Core;
 
 /**
- * Router Class
- * Maps incoming HTTP requests (URI and Method) to the appropriate Controller and Action.
- * Supports static routes and dynamic parameter extraction (e.g. /api/products/{id}).
+ * Simple HTTP Router supporting static routes, {param} placeholders, and API CORS preflight.
  */
 class Router
 {
     private array $routes = [];
 
-    /**
-     * Register a GET route
-     */
     public function get(string $path, array|callable $handler): void
     {
         $this->routes['GET'][$path] = $handler;
     }
 
-    /**
-     * Register a POST route
-     */
     public function post(string $path, array|callable $handler): void
     {
         $this->routes['POST'][$path] = $handler;
     }
 
-    /**
-     * Dispatch the current HTTP request
-     */
     public function dispatch(string $uri, string $method): void
     {
-        // Strip query string from URI (e.g. /pos?kategori=kopi -> /pos)
-        $parsedUrl = parse_url($uri, PHP_URL_PATH);
-        $path = rtrim($parsedUrl, '/') ?: '/';
+        $path = rtrim(parse_url($uri, PHP_URL_PATH) ?: '/', '/') ?: '/';
+        $isApi = str_starts_with($path, '/api/');
+
+        // Handle CORS preflight requests from mobile/web API clients
+        if ($isApi && $method === 'OPTIONS') {
+            Controller::sendApiCorsHeaders();
+            http_response_code(204);
+            return;
+        }
+
+        if ($isApi) {
+            Controller::sendApiCorsHeaders();
+        }
 
         if (!isset($this->routes[$method])) {
-            http_response_code(405);
-            echo "405 Method Not Allowed";
+            $this->sendError(405, $isApi, 'Method Not Allowed');
             return;
         }
 
-        // Check exact match route first
+        // Exact match
         if (isset($this->routes[$method][$path])) {
-            $handler = $this->routes[$method][$path];
-            if (is_callable($handler)) {
-                $handler();
-            } else {
-                [$controllerClass, $action] = $handler;
-                $controller = new $controllerClass();
-                $controller->$action();
-            }
+            $this->invoke($this->routes[$method][$path]);
             return;
         }
 
-        // Check routes with dynamic route parameters {id}
-        foreach ($this->routes[$method] as $routePattern => $handler) {
-            $regex = preg_replace('/\{([a-zA-Z0-9_]+)\}/', '(?P<$1>[^/]+)', $routePattern);
-            $regex = '#^' . $regex . '$#';
+        // Dynamic parameter match (e.g. /api/products/{id})
+        foreach ($this->routes[$method] as $pattern => $handler) {
+            if (!str_contains($pattern, '{')) {
+                continue;
+            }
 
+            $regex = '#^' . preg_replace('/\{([a-zA-Z0-9_]+)\}/', '(?P<$1>[^/]+)', $pattern) . '$#';
             if (preg_match($regex, $path, $matches)) {
-                $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
-                if (is_callable($handler)) {
-                    call_user_func_array($handler, $params);
-                } else {
-                    [$controllerClass, $action] = $handler;
-                    $controller = new $controllerClass();
-                    call_user_func_array([$controller, $action], $params);
-                }
+                $params = array_values(array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY));
+                $this->invoke($handler, $params);
                 return;
             }
         }
 
-        // If no matching route found
-        http_response_code(404);
-        if (str_starts_with($path, '/api/')) {
-            header('Content-Type: application/json');
-            echo json_encode(['status' => 'error', 'message' => 'API endpoint not found']);
-        } else {
-            echo "<h1>404 Page Not Found</h1><p>The requested page was not found on TUKU POS.</p>";
+        $this->sendError(404, $isApi, $isApi ? 'API endpoint not found' : 'Page Not Found');
+    }
+
+    private function invoke(array|callable $handler, array $params = []): void
+    {
+        if (is_callable($handler)) {
+            $handler(...$params);
+            return;
         }
+
+        [$controllerClass, $action] = $handler;
+        $controller = new $controllerClass();
+        $controller->$action(...$params);
+    }
+
+    private function sendError(int $code, bool $isApi, string $message): void
+    {
+        http_response_code($code);
+        if ($isApi) {
+            if (!headers_sent()) {
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            echo json_encode(['status' => 'error', 'message' => $message], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        echo "<h1>{$code} {$message}</h1><p>The requested page was not found on TUKU POS.</p>";
     }
 }

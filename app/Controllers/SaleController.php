@@ -66,11 +66,8 @@ class SaleController extends Controller
     {
         $this->requireAuth();
 
-        // Read raw JSON input from fetch POST
-        $raw = file_get_contents('php://input');
-        $payload = json_decode($raw, true);
-
-        if (!$payload) {
+        $payload = $this->readJsonBody();
+        if (empty($payload)) {
             $this->json(['status' => 'error', 'message' => 'Invalid transaction payload format.'], 400);
         }
 
@@ -146,6 +143,10 @@ class SaleController extends Controller
     public function cancel(): void
     {
         $this->requireAdmin();
+
+        if (!$this->validateCsrf()) {
+            $this->redirect('/orders');
+        }
 
         $orderId = (int) ($_POST['order_id'] ?? 0);
         $reason = trim($_POST['reason'] ?? 'Cancellation requested');

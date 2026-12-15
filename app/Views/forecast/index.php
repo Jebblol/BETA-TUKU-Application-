@@ -65,12 +65,12 @@ require __DIR__ . '/../layouts/header.php';
               <span style="color: #666;">(MAE: <?= $fc['mae'] ?>)</span>
             </td>
             <td>
-              <?php if ($fc['status'] === 'HABIS' || $fc['status'] === 'KRITIS / MENIPIS'): ?>
-                <span class="badge-status badge-danger"><?= $fc['status'] ?></span>
-              <?php elseif ($fc['status'] === 'PERLU RESTOCK'): ?>
-                <span class="badge-status badge-warning"><?= $fc['status'] ?></span>
+              <?php if ($fc['status'] === 'OUT OF STOCK' || $fc['status'] === 'LOW STOCK'): ?>
+                <span class="badge-status badge-danger"><?= htmlspecialchars($fc['status']) ?></span>
+              <?php elseif ($fc['status'] === 'RESTOCK NEEDED'): ?>
+                <span class="badge-status badge-warning"><?= htmlspecialchars($fc['status']) ?></span>
               <?php else: ?>
-                <span class="badge-status badge-success">AMAN</span>
+                <span class="badge-status badge-success"><?= htmlspecialchars($fc['status']) ?></span>
               <?php endif; ?>
             </td>
             <td style="font-size: 0.75rem; color: #555; max-width: 250px;">

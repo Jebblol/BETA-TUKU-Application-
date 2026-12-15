@@ -5,9 +5,7 @@ use App\Core\Controller;
 use App\Models\Product;
 
 /**
- * ProductController Class
- * Manages full CRUD operations for TUKU menu items:
- * Listing, adding, updating, stock thresholds, and secure product image uploads.
+ * ProductController manages menu catalog CRUD (Admin only).
  */
 class ProductController extends Controller
 {
@@ -18,24 +16,17 @@ class ProductController extends Controller
         $this->productModel = new Product();
     }
 
-    /**
-     * Display all products
-     */
     public function index(): void
     {
-        $this->requireAuth();
+        $this->requireAdmin();
 
         $categorySlug = $_GET['kategori'] ?? 'semua';
         $search = trim($_GET['search'] ?? '');
 
-        // Fetch products including inactive items for administrator management
-        $products = $this->productModel->getAll($categorySlug, $search, false);
-        $categories = $this->productModel->getCategories();
-
         $this->render('products/index', [
             'title'           => 'Manage Menu & Products — TUKU POS',
-            'products'        => $products,
-            'categories'      => $categories,
+            'products'        => $this->productModel->getAll($categorySlug, $search, false),
+            'categories'      => $this->productModel->getCategories(),
             'currentCategory' => $categorySlug,
             'search'          => $search,
             'csrf_token'      => $this->getCsrfToken(),
@@ -45,17 +36,13 @@ class ProductController extends Controller
         unset($_SESSION['flash_message']);
     }
 
-    /**
-     * Show create product form
-     */
     public function create(): void
     {
         $this->requireAdmin();
 
-        $categories = $this->productModel->getCategories();
         $this->render('products/form', [
             'title'      => 'Add New Menu Item — TUKU POS',
-            'categories' => $categories,
+            'categories' => $this->productModel->getCategories(),
             'product'    => null,
             'csrf_token' => $this->getCsrfToken(),
             'error'      => $_SESSION['form_error'] ?? null,
@@ -64,9 +51,6 @@ class ProductController extends Controller
         unset($_SESSION['form_error']);
     }
 
-    /**
-     * Store new product in MySQL
-     */
     public function store(): void
     {
         $this->requireAdmin();
@@ -76,46 +60,19 @@ class ProductController extends Controller
             $this->redirect('/products/create');
         }
 
-        $code = trim($_POST['code'] ?? '');
-        $name = trim($_POST['name'] ?? '');
-        $categoryId = (int) ($_POST['category_id'] ?? 0);
-        $price = (float) ($_POST['price'] ?? 0);
-        $costPrice = (float) ($_POST['cost_price'] ?? 0);
-        $stock = (int) ($_POST['stock'] ?? 0);
-        $minStock = (int) ($_POST['min_stock'] ?? 10);
-        $description = trim($_POST['description'] ?? '');
-        $isPopular = isset($_POST['is_popular']) ? 1 : 0;
-        $isActive = isset($_POST['is_active']) ? 1 : 0;
-
-        if (empty($code) || empty($name) || $categoryId <= 0 || $price <= 0) {
+        $data = $this->readFormInput();
+        if ($data === null) {
             $_SESSION['form_error'] = 'Code, Name, Category, and Selling Price are required.';
             $this->redirect('/products/create');
         }
 
-        // Process image upload if provided
-        $imageName = $this->handleUploadImage();
-
-        $this->productModel->create([
-            'category_id' => $categoryId,
-            'code'        => $code,
-            'name'        => $name,
-            'description' => $description,
-            'cost_price'  => $costPrice,
-            'price'       => $price,
-            'stock'       => $stock,
-            'min_stock'   => $minStock,
-            'image'       => $imageName,
-            'is_active'   => $isActive,
-            'is_popular'  => $isPopular,
-        ]);
+        $data['image'] = $this->handleUploadImage();
+        $this->productModel->create($data);
 
         $_SESSION['flash_message'] = 'New menu item added successfully!';
         $this->redirect('/products');
     }
 
-    /**
-     * Show edit product form
-     */
     public function edit(int $id): void
     {
         $this->requireAdmin();
@@ -125,10 +82,9 @@ class ProductController extends Controller
             $this->redirect('/products');
         }
 
-        $categories = $this->productModel->getCategories();
         $this->render('products/form', [
             'title'      => 'Edit Menu Item: ' . $product['name'] . ' — TUKU POS',
-            'categories' => $categories,
+            'categories' => $this->productModel->getCategories(),
             'product'    => $product,
             'csrf_token' => $this->getCsrfToken(),
             'error'      => $_SESSION['form_error'] ?? null,
@@ -137,9 +93,6 @@ class ProductController extends Controller
         unset($_SESSION['form_error']);
     }
 
-    /**
-     * Update product details
-     */
     public function update(int $id): void
     {
         $this->requireAdmin();
@@ -149,50 +102,52 @@ class ProductController extends Controller
             $this->redirect('/products/edit/' . $id);
         }
 
-        $product = $this->productModel->findById($id);
-        if (!$product) {
+        if (!$this->productModel->findById($id)) {
             $this->redirect('/products');
         }
 
-        $code = trim($_POST['code'] ?? '');
-        $name = trim($_POST['name'] ?? '');
-        $categoryId = (int) ($_POST['category_id'] ?? 0);
-        $price = (float) ($_POST['price'] ?? 0);
-        $costPrice = (float) ($_POST['cost_price'] ?? 0);
-        $stock = (int) ($_POST['stock'] ?? 0);
-        $minStock = (int) ($_POST['min_stock'] ?? 10);
-        $description = trim($_POST['description'] ?? '');
-        $isPopular = isset($_POST['is_popular']) ? 1 : 0;
-        $isActive = isset($_POST['is_active']) ? 1 : 0;
-
-        $updateData = [
-            'category_id' => $categoryId,
-            'code'        => $code,
-            'name'        => $name,
-            'description' => $description,
-            'cost_price'  => $costPrice,
-            'price'       => $price,
-            'stock'       => $stock,
-            'min_stock'   => $minStock,
-            'is_active'   => $isActive,
-            'is_popular'  => $isPopular,
-        ];
-
-        // Process newly uploaded photo if present
-        $uploaded = $this->handleUploadImage();
-        if ($uploaded !== null) {
-            $updateData['image'] = $uploaded;
+        $data = $this->readFormInput();
+        if ($data === null) {
+            $_SESSION['form_error'] = 'Code, Name, Category, and Selling Price are required.';
+            $this->redirect('/products/edit/' . $id);
         }
 
-        $this->productModel->update($id, $updateData);
+        $uploaded = $this->handleUploadImage();
+        if ($uploaded !== null) {
+            $data['image'] = $uploaded;
+        }
+
+        $this->productModel->update($id, $data);
 
         $_SESSION['flash_message'] = 'Menu item updated successfully!';
         $this->redirect('/products');
     }
 
     /**
-     * Image Upload Helper with MIME validation
+     * Read and validate shared product form fields. Returns null if required fields are invalid.
      */
+    private function readFormInput(): ?array
+    {
+        $data = [
+            'category_id' => (int) ($_POST['category_id'] ?? 0),
+            'code'        => trim($_POST['code'] ?? ''),
+            'name'        => trim($_POST['name'] ?? ''),
+            'description' => trim($_POST['description'] ?? ''),
+            'cost_price'  => max(0.0, (float) ($_POST['cost_price'] ?? 0)),
+            'price'       => (float) ($_POST['price'] ?? 0),
+            'stock'       => max(0, (int) ($_POST['stock'] ?? 0)),
+            'min_stock'   => max(0, (int) ($_POST['min_stock'] ?? 10)),
+            'is_active'   => isset($_POST['is_active']) ? 1 : 0,
+            'is_popular'  => isset($_POST['is_popular']) ? 1 : 0,
+        ];
+
+        if ($data['code'] === '' || $data['name'] === '' || $data['category_id'] <= 0 || $data['price'] <= 0) {
+            return null;
+        }
+
+        return $data;
+    }
+
     private function handleUploadImage(): ?string
     {
         if (empty($_FILES['image']['name']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
@@ -200,24 +155,18 @@ class ProductController extends Controller
         }
 
         $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-        $fileMime = mime_content_type($_FILES['image']['tmp_name']);
-
-        if (!in_array($fileMime, $allowedMimes)) {
+        if (!in_array(mime_content_type($_FILES['image']['tmp_name']), $allowedMimes, true)) {
             return null;
         }
 
-        $ext = pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION);
-        $safeName = 'prod_' . uniqid() . '.' . strtolower($ext);
+        $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
+        $safeName = 'prod_' . uniqid() . '.' . $ext;
         $uploadDir = __DIR__ . '/../../public/uploads/';
 
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
 
-        if (move_uploaded_file($_FILES['image']['tmp_name'], $uploadDir . $safeName)) {
-            return $safeName;
-        }
-
-        return null;
+        return move_uploaded_file($_FILES['image']['tmp_name'], $uploadDir . $safeName) ? $safeName : null;
     }
 }

@@ -23,7 +23,7 @@ class ForecastController extends Controller
      */
     public function index(): void
     {
-        $this->requireAuth();
+        $this->requireAdmin();
 
         $forecastList = $this->forecastService->generateForecast(7);
 

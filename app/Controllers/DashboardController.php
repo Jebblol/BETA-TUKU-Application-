@@ -29,7 +29,7 @@ class DashboardController extends Controller
      */
     public function index(): void
     {
-        $this->requireAuth();
+        $this->requireAdmin();
 
         // 1. Today's live sales metrics
         $metrics = $this->saleModel->getTodayMetrics();
